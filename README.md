@@ -1,5 +1,22 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## DPP quizzes and PDF uploads
+
+The DPP quiz and document library uses PostgreSQL through Prisma. Admin PDF uploads are stored by UploadThing; the database stores each file's URL and metadata.
+
+1. Copy `.env.example` to `.env` and set `DATABASE_URL`, `ADMIN_PASSWORD`, and `UPLOADTHING_TOKEN`.
+2. Generate the Prisma client and apply the database migration:
+
+   ```bash
+   npm run db:generate
+   npm run db:migrate
+   ```
+
+3. Start the app and open `/admin`. The configured admin password protects the DPP and PDF management APIs and UploadThing endpoint.
+
+PDF uploads accept one PDF at a time, up to 16 MB. Both DPP PDFs and mock-test PDFs appear in the learner DPP library after upload.
+For production, apply committed migrations with `npm run db:deploy`.
+
 ## Getting Started
 
 First, run the development server:

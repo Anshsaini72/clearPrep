@@ -1,0 +1,51 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LibraryDocumentType {
+  DPP_PDF
+  MOCK_TEST_PDF
+}
+
+model DppQuiz {
+  id        String        @id @default(cuid())
+  title     String
+  module    String
+  minutes   Int            @default(10)
+  published Boolean        @default(true)
+  createdAt DateTime       @default(now())
+  questions DppQuestion[]
+
+  @@index([published, createdAt])
+}
+
+model DppQuestion {
+  id            String  @id @default(cuid())
+  quizId        String
+  position      Int
+  prompt        String
+  options       Json
+  correctIndex  Int
+  explanation   String  @default("")
+  quiz          DppQuiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, position])
+}
+
+model LibraryDocument {
+  id        String              @id @default(cuid())
+  title     String
+  module    String
+  type      LibraryDocumentType
+  url       String
+  key       String              @unique
+  fileName  String
+  createdAt DateTime            @default(now())
+
+  @@index([type, createdAt])
+}
