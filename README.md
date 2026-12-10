@@ -4,7 +4,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 The DPP quiz and document library uses PostgreSQL through Prisma. Admin PDF uploads are stored by UploadThing; the database stores each file's URL and metadata.
 
-1. Copy `.env.example` to `.env` and set `DATABASE_URL`, `ADMIN_PASSWORD`, and `UPLOADTHING_TOKEN`.
+1. Copy `.env.example` to `.env` and set `DATABASE_URL`, `DATABASE_URL_POOLED`, `ADMIN_PASSWORD`, and `UPLOADTHING_TOKEN`. Use the direct PostgreSQL URL for `DATABASE_URL` and the provider's pooled URL for `DATABASE_URL_POOLED`. For local development without a pooler, both can use the same URL.
 2. Generate the Prisma client and apply the database migration:
 
    ```bash
@@ -15,7 +15,12 @@ The DPP quiz and document library uses PostgreSQL through Prisma. Admin PDF uplo
 3. Start the app and open `/admin`. The configured admin password protects the DPP and PDF management APIs and UploadThing endpoint.
 
 PDF uploads accept one PDF at a time, up to 16 MB. Both DPP PDFs and mock-test PDFs appear in the learner DPP library after upload.
-For production, apply committed migrations with `npm run db:deploy`.
+
+### Production deployment
+
+Configure `DATABASE_URL`, `DATABASE_URL_POOLED`, `ADMIN_PASSWORD`, and `UPLOADTHING_TOKEN` in your hosting provider's environment settings. `DATABASE_URL` is the direct PostgreSQL connection used by Prisma migrations; `DATABASE_URL_POOLED` is the pooled connection used by the app at runtime. Both URLs must point to the same database. Do not use SQLite or commit `.env` files.
+
+Before or during the production release, run `npm run db:deploy` with `DATABASE_URL` set to that same production database. This applies the committed Prisma migrations and creates the tables required by the DPP library. Then redeploy/restart the app so it uses the migrated database. If the library still returns an error, check the deployment's server/function logs for the Prisma error; the browser message alone cannot distinguish an unreachable database from a missing migration.
 
 ## Getting Started
 
