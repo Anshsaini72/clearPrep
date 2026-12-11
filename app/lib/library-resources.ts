@@ -2,6 +2,7 @@ export type LibraryDocument = {
   id: string;
   title: string;
   module: string;
+  subject?: string;
   type: "DPP_PDF" | "MOCK_TEST_PDF";
   url: string;
   fileName: string;

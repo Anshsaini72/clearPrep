@@ -9,6 +9,7 @@ const upload = createUploadthing();
 const pdfMetadata = z.object({
   title: z.string().trim().min(1).max(100),
   module: z.string().trim().min(1).max(100),
+  subject: z.string().trim().min(1).max(50).default("General"),
   type: z.enum(["DPP_PDF", "MOCK_TEST_PDF"]),
 });
 
@@ -28,6 +29,7 @@ export const ourFileRouter = {
           data: {
             title: metadata.title,
             module: metadata.module,
+            subject: metadata.subject,
             type: metadata.type,
             url: file.ufsUrl,
             key: file.key,

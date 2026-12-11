@@ -19,6 +19,7 @@ export type MockQuestion = {
 export const STORAGE_KEY = "clearprep-mock-tests";
 export const QUESTIONS_STORAGE_KEY = "clearprep-mock-questions";
 export const moduleOptions = ["IT Tools & Network Basics", "Web Designing & Publishing", "Programming & Problem Solving"];
+export const dppSubjectOptions = ["General", "HTML", "CSS", "JavaScript"];
 
 export const initialTests: MockTest[] = [
   { id: "it-tools-01", title: "IT Tools · Full Mock Test 01", module: "IT Tools & Network Basics", minutes: 90, attempts: 2840, published: true },

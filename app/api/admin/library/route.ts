@@ -36,6 +36,7 @@ export async function POST(request: Request) {
   const data = body as Record<string, unknown>;
   const title = typeof data.title === "string" ? data.title.trim() : "";
   const courseModule = typeof data.module === "string" ? data.module.trim() : "";
+  const subject = typeof data.subject === "string" ? data.subject.trim() : "General";
   const minutes = data.minutes;
   const questions = data.questions;
   if (!title || title.length > 100 || !courseModule || courseModule.length > 100
@@ -62,6 +63,7 @@ export async function POST(request: Request) {
       data: {
         title,
         module: courseModule,
+        subject,
         minutes: Number(minutes),
         questions: {
           create: (questions as Array<Record<string, unknown>>).map((question, position) => ({
@@ -79,6 +81,104 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Could not save a DPP quiz to PostgreSQL.", error);
     return NextResponse.json({ error: "Could not save the DPP quiz. Check the PostgreSQL connection and apply the Prisma migrations." }, { status: 503 });
+  }
+}
+
+export async function PUT(request: Request) {
+  if (!await hasAdminSession()) {
+    return NextResponse.json({ error: "Admin access required." }, { status: 401 });
+  }
+
+  const body: unknown = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ error: "Invalid update data." }, { status: 400 });
+  }
+
+  const data = body as Record<string, unknown>;
+  if (typeof data.id !== "string" || typeof data.kind !== "string") {
+    return NextResponse.json({ error: "A content ID and type are required." }, { status: 400 });
+  }
+
+  try {
+    if (data.kind === "quiz") {
+      const title = typeof data.title === "string" ? data.title.trim() : "";
+      const courseModule = typeof data.module === "string" ? data.module.trim() : "";
+      const subject = typeof data.subject === "string" ? data.subject.trim() : "General";
+      const minutes = data.minutes;
+      const questions = data.questions;
+      if (!title || title.length > 100 || !courseModule || courseModule.length > 100
+        || !Number.isInteger(minutes) || Number(minutes) < 1 || Number(minutes) > 300
+        || !Array.isArray(questions) || questions.length < 1 || questions.length > 50) {
+        return NextResponse.json({ error: "Enter a title, module, duration, and 1–50 valid questions." }, { status: 400 });
+      }
+
+      const validQuestions = questions.every((question) => {
+        if (!question || typeof question !== "object") return false;
+        const item = question as Record<string, unknown>;
+        return typeof item.prompt === "string" && item.prompt.trim().length > 0 && item.prompt.length <= 500
+          && Array.isArray(item.options) && item.options.length === 4
+          && item.options.every((option) => typeof option === "string" && option.trim().length > 0 && option.length <= 200)
+          && Number.isInteger(item.correctIndex) && Number(item.correctIndex) >= 0 && Number(item.correctIndex) < 4
+          && typeof item.explanation === "string" && item.explanation.length <= 500;
+      });
+      if (!validQuestions) {
+        return NextResponse.json({ error: "Each question needs a prompt, four answer choices, a correct answer, and a short explanation." }, { status: 400 });
+      }
+
+      const quiz = await prisma.$transaction(async (transaction) => {
+        await transaction.dppQuestion.deleteMany({ where: { quizId: data.id as string } });
+        await transaction.dppQuiz.update({
+          where: { id: data.id as string },
+          data: {
+            title,
+            module: courseModule,
+            subject,
+            minutes: Number(minutes),
+          },
+        });
+        await transaction.dppQuestion.createMany({
+          data: (questions as Array<Record<string, unknown>>).map((question, position) => ({
+            quizId: data.id as string,
+            position,
+            prompt: (question.prompt as string).trim(),
+            options: (question.options as string[]).map((option) => option.trim()) as Prisma.InputJsonValue,
+            correctIndex: Number(question.correctIndex),
+            explanation: (question.explanation as string).trim(),
+          })),
+        });
+        return transaction.dppQuiz.findUnique({
+          where: { id: data.id as string },
+          include: { questions: { orderBy: { position: "asc" } } },
+        });
+      });
+      if (!quiz) return NextResponse.json({ error: "DPP quiz not found." }, { status: 404 });
+      return NextResponse.json(quiz);
+    }
+
+    if (data.kind === "document") {
+      const title = typeof data.title === "string" ? data.title.trim() : "";
+      const courseModule = typeof data.module === "string" ? data.module.trim() : "";
+      const subject = typeof data.subject === "string" ? data.subject.trim() : "General";
+      if (!title || title.length > 100 || !courseModule || courseModule.length > 100
+        || (data.type !== "DPP_PDF" && data.type !== "MOCK_TEST_PDF")) {
+        return NextResponse.json({ error: "Enter a valid title, module, subject, and PDF type." }, { status: 400 });
+      }
+      const document = await prisma.libraryDocument.update({
+        where: { id: data.id },
+        data: {
+          title,
+          module: courseModule,
+          subject,
+          type: data.type as "DPP_PDF" | "MOCK_TEST_PDF",
+        },
+      });
+      return NextResponse.json(document);
+    }
+
+    return NextResponse.json({ error: "Unsupported content type." }, { status: 400 });
+  } catch (error) {
+    console.error("Could not update content in the DPP library.", error);
+    return NextResponse.json({ error: "Could not update this item." }, { status: 503 });
   }
 }
 

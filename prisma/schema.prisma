@@ -17,6 +17,7 @@ model DppQuiz {
   id        String        @id @default(cuid())
   title     String
   module    String
+  subject   String        @default("General")
   minutes   Int            @default(10)
   published Boolean        @default(true)
   createdAt DateTime       @default(now())
@@ -42,6 +43,7 @@ model LibraryDocument {
   id        String              @id @default(cuid())
   title     String
   module    String
+  subject   String              @default("General")
   type      LibraryDocumentType
   url       String
   key       String              @unique

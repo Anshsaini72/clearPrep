@@ -16,6 +16,7 @@ type DppQuiz = {
   id: string;
   title: string;
   module: string;
+  subject: string;
   minutes: number;
   questions: DppQuestion[];
 };
@@ -30,6 +31,7 @@ export default function DppLibrary() {
   const [answered, setAnswered] = useState(false);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [activeSubject, setActiveSubject] = useState("All");
 
   useEffect(() => {
     fetch("/api/library")
@@ -73,6 +75,12 @@ export default function DppLibrary() {
     && normalizeResourceTitle(document.title) === normalizeResourceTitle(quiz.title)
   )));
   const quizDocumentIds = new Set(quizDocuments.flatMap((document) => document ? [document.id] : []));
+  const subjects = ["All", "HTML", "CSS", "JavaScript", "General"];
+  const visibleQuizzes = quizzes.filter((quiz) => activeSubject === "All" || (quiz.subject || "General") === activeSubject);
+  const visibleDocuments = documents.filter((document) => (
+    !quizDocumentIds.has(document.id)
+    && (activeSubject === "All" || (document.subject || "General") === activeSubject)
+  ));
 
   return (
     <>
@@ -81,21 +89,24 @@ export default function DppLibrary() {
           <div><span className="eyebrow">DAILY PRACTICE</span><h2>Daily practice, all in one place.</h2><p>Try a DPP quiz or open a practice PDF from your course team.</p></div>
           <span className="dpp-public-count">{quizzes.length + documents.length} resources</span>
         </div>
+        <div className="dpp-subject-tabs" role="group" aria-label="Filter DPP subjects">
+          {subjects.map((subject) => <button key={subject} type="button" className={activeSubject === subject ? "active" : ""} onClick={() => setActiveSubject(subject)}>{subject}</button>)}
+        </div>
         {error && <p className="inline-error" role="alert">{error}</p>}
         <div className="dpp-public-grid">
-          {quizzes.map((quiz, index) => <article className="dpp-public-card" key={quiz.id}>
-            <span className="dpp-public-kind">DPP QUIZ · {quiz.questions.length} QUESTIONS</span>
+          {visibleQuizzes.map((quiz) => <article className="dpp-public-card" key={quiz.id}>
+            <span className="dpp-public-kind">{quiz.subject || "General"} DPP · {quiz.questions.length} QUESTIONS</span>
             <h3>{quiz.title}</h3>
             <p>{quiz.module}</p>
             <div className="dpp-public-card-bottom">
               <small>{quiz.minutes} min</small>
               <div className="dpp-card-actions">
                 <button className="text-button" disabled={quiz.questions.length === 0} onClick={() => beginQuiz(quiz)}>Start quiz <span aria-hidden="true">→</span></button>
-                {quizDocuments[index] && <a className="text-button" href={quizDocuments[index].url} target="_blank" rel="noreferrer">Open PDF <span aria-hidden="true">↗</span></a>}
+                {documents.find((document) => document.module === quiz.module && normalizeResourceTitle(document.title) === normalizeResourceTitle(quiz.title)) && <a className="text-button" href={documents.find((document) => document.module === quiz.module && normalizeResourceTitle(document.title) === normalizeResourceTitle(quiz.title))?.url} target="_blank" rel="noreferrer">Open PDF <span aria-hidden="true">↗</span></a>}
               </div>
             </div>
           </article>)}
-          {documents.filter((document) => !quizDocumentIds.has(document.id)).map((document) => <article className="dpp-public-card dpp-document-card" key={document.id}>
+          {visibleDocuments.map((document) => <article className="dpp-public-card dpp-document-card" key={document.id}>
             <span className="dpp-public-kind">{document.type === "DPP_PDF" ? "DPP PDF" : "MOCK TEST PDF"}</span>
             <h3>{document.title}</h3>
             <p>{document.module}</p>

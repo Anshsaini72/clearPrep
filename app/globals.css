@@ -371,6 +371,9 @@ button { color: inherit; }
 
 .dpp-public-section { max-width: 1126px; margin: auto; padding: 72px 0; }
 .dpp-public-count { padding: 9px 12px; border: 1px solid #ecf0ea; border-radius: 7px; color: #718078; background: #fff; font-size: 9px; white-space: nowrap; }
+.dpp-subject-tabs { display: flex; gap: 6px; margin-top: 18px; overflow-x: auto; }
+.dpp-subject-tabs button { border: 1px solid #e6ebe5; border-radius: 6px; padding: 8px 11px; color: #78847d; background: #fff; cursor: pointer; font-size: 9px; }
+.dpp-subject-tabs button.active { border-color: #d7e8da; color: #477c58; background: #edf4ee; font-weight: 700; }
 .dpp-public-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 25px; }
 .dpp-public-card { min-width: 0; padding: 17px 18px 13px; border: 1px solid #e8ece7; border-radius: 8px; background: #fff; }
 .dpp-public-kind { color: #6a8a6c; font-size: 8px; font-weight: 750; letter-spacing: .8px; }
@@ -395,7 +398,7 @@ button { color: inherit; }
 .dpp-choice > input:not([type="radio"]) { min-width: 0; }
 .dpp-add-question { justify-self: start; }
 .dpp-upload-panel { padding-bottom: 17px; }
-.dpp-upload-form { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 12px; padding: 15px 17px 0; }
+.dpp-upload-form { display: grid; grid-template-columns: 1fr 1.3fr 1fr 1fr; gap: 12px; padding: 15px 17px 0; }
 .dpp-upload-form > label:not(.dpp-file-picker) { display: grid; align-content: start; gap: 6px; color: #5e6b61; font-size: 9px; font-weight: 600; }
 .dpp-upload-form input:not([type="file"]), .dpp-upload-form select { width: 100%; height: 36px; padding: 0 10px; border: 1px solid #e2e8e2; border-radius: 5px; outline: none; color: #455349; background: #fff; font-size: 10px; }
 .dpp-file-picker { grid-column: 1 / -1; position: relative; min-height: 72px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; border: 1px dashed #cbd9cc; border-radius: 6px; color: #477c58; background: #f8fbf7; cursor: pointer; font-size: 10px; font-weight: 650; }
@@ -412,6 +415,8 @@ button { color: inherit; }
 .dpp-admin-list strong, .dpp-admin-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dpp-admin-list strong { color: #4d5b51; font-size: 9px; font-weight: 600; }
 .dpp-admin-list small { margin-top: 4px; color: #9aa29b; font-size: 8px; }
+.dpp-item-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.dpp-edit-button { color: #477c58; border-color: #dce7de; }
 .question-actions-button { flex: 0 0 auto; padding: 5px 8px; border: 1px solid #e6ebe6; border-radius: 5px; color: #9c6256; background: #fff; cursor: pointer; font-size: 8px; }
 .admin-login { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: #f7f8f7; }
 .admin-login-card { width: min(390px, 100%); display: grid; gap: 14px; padding: 25px; border: 1px solid #e8ede8; border-radius: 9px; background: #fff; box-shadow: 0 12px 35px #253c2b0d; }
