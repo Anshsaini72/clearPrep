@@ -31,6 +31,7 @@ export default function DppLibrary() {
   const [answered, setAnswered] = useState(false);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [activeSubject, setActiveSubject] = useState("All");
 
   useEffect(() => {
@@ -50,6 +51,27 @@ export default function DppLibrary() {
     setAnswered(false);
     setScore(0);
     setFinished(false);
+    setRemainingSeconds(quiz.minutes * 60);
+  }
+
+  useEffect(() => {
+    if (!activeQuiz || finished || remainingSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setRemainingSeconds((current) => Math.max(0, current - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeQuiz, finished, remainingSeconds]);
+
+  useEffect(() => {
+    if (!activeQuiz || finished || remainingSeconds !== 0) return;
+    setScore((current) => current + (answered && selected === activeQuiz.questions[step]?.correctIndex ? 1 : 0));
+    setFinished(true);
+  }, [activeQuiz, answered, finished, remainingSeconds, selected, step]);
+
+  function formatRemaining(seconds: number) {
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${minutes.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   }
 
   function advanceQuiz() {
@@ -119,7 +141,7 @@ export default function DppLibrary() {
         <section className="quiz-modal" role="dialog" aria-modal="true" aria-labelledby="dpp-quiz-title">
           <div className="quiz-modal-head"><span className="eyebrow">{activeQuiz.title}</span><button className="icon-button" onClick={() => setActiveQuiz(null)} aria-label="Close quiz">×</button></div>
           {!finished ? <>
-            <div className="quiz-progress-copy"><span>Question {step + 1} of {activeQuiz.questions.length}</span><span>{activeQuiz.minutes} min</span></div>
+            <div className="quiz-progress-copy"><span>Question {step + 1} of {activeQuiz.questions.length}</span><span className="quiz-running-time" role="timer" aria-live="off">{formatRemaining(remainingSeconds)} remaining</span></div>
             <div className="progress-track"><span style={{ width: `${((step + 1) / activeQuiz.questions.length) * 100}%` }} /></div>
             <h2 id="dpp-quiz-title">{question.prompt}</h2>
             <div className="answer-list">{question.options.map((option, index) => <button key={`${question.id}-${index}`} disabled={answered} className={`answer-option ${selected === index ? "selected" : ""} ${answered && index === question.correctIndex ? "correct" : ""} ${answered && selected === index && index !== question.correctIndex ? "incorrect" : ""}`} onClick={() => setSelected(index)}><span className="answer-letter">{String.fromCharCode(65 + index)}</span>{option}</button>)}</div>

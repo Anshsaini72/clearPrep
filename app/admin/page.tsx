@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import AdminGate from "./admin-gate";
 import DppLibrary from "./dpp-library";
+import { readApiResponse } from "../lib/api-response";
 import {
   initialQuestions,
   initialTests,
@@ -21,6 +22,7 @@ export default function AdminPage() {
   const [tests, setTests] = useState(initialTests);
   const [questions, setQuestions] = useState(initialQuestions);
   const [loaded, setLoaded] = useState(false);
+  const [attemptCounts, setAttemptCounts] = useState<Record<string, number>>({});
   const [section, setSection] = useState("Overview");
   const [showForm, setShowForm] = useState(false);
   const [showQuestionForm, setShowQuestionForm] = useState(false);
@@ -36,6 +38,12 @@ export default function AdminPage() {
         setQuestions(readQuestions());
         setLoaded(true);
         setSelectedQuestionTestId(savedTests[0]?.id ?? "");
+        fetch("/api/mock-test-attempts")
+          .then((response) => readApiResponse<{ counts: Record<string, number> }>(response))
+          .then((data) => setAttemptCounts(data.counts))
+          .catch((loadError: unknown) => {
+            console.error("Could not load mock test attempt counts.", loadError);
+          });
       } catch (loadError) {
         console.error("Could not load saved practice tests.", loadError);
         setError("Saved test data could not be read. Clear this site's saved data to restore the starter tests.");
@@ -166,7 +174,7 @@ export default function AdminPage() {
   }
 
   const publishedCount = tests.filter((test) => test.published).length;
-  const totalAttempts = tests.reduce((sum, test) => sum + test.attempts, 0);
+  const totalAttempts = Object.values(attemptCounts).reduce((sum, count) => sum + count, 0);
   const questionCounts = Object.fromEntries(tests.map((test) => [
     test.id,
     questions.filter((question) => question.testId === test.id).length,
@@ -199,11 +207,11 @@ export default function AdminPage() {
             </div>
             <section className="admin-panel">
               <div className="admin-panel-head"><div><h2>Recent mock tests</h2><p>A quick look at your practice library.</p></div><button className="text-button" onClick={() => setSection("Mock tests")}>Manage tests <span>→</span></button></div>
-              <TestTable tests={tests.slice(0, 5)} questionCounts={questionCounts} onToggle={(test) => updateTest(test.id, { published: !test.published })} onDelete={removeTest} />
+              <TestTable tests={tests.slice(0, 5)} questionCounts={questionCounts} attemptCounts={attemptCounts} onToggle={(test) => updateTest(test.id, { published: !test.published })} onDelete={removeTest} />
             </section>
             <section className="admin-tip"><span className="tip-mark">✦</span><div><strong>A little tip for your learners</strong><p>Published tests appear instantly in the public practice library. Drafts stay here until you’re ready to share.</p></div><button onClick={() => setSection("Mock tests")}>Got it</button></section>
           </>}
-          {section === "Mock tests" && loaded && <section className="admin-panel full-panel"><div className="admin-panel-head"><div><h2>All mock tests <span className="inline-count">{tests.length}</span></h2><p>Manage tests and the questions in each test.</p></div><button className="button button-outline small-button" onClick={() => setShowForm(true)}>＋ Add a test</button></div><TestTable tests={tests} questionCounts={questionCounts} onToggle={(test) => updateTest(test.id, { published: !test.published })} onDelete={removeTest} /></section>}
+          {section === "Mock tests" && loaded && <section className="admin-panel full-panel"><div className="admin-panel-head"><div><h2>All mock tests <span className="inline-count">{tests.length}</span></h2><p>Manage tests and the questions in each test.</p></div><button className="button button-outline small-button" onClick={() => setShowForm(true)}>＋ Add a test</button></div><TestTable tests={tests} questionCounts={questionCounts} attemptCounts={attemptCounts} onToggle={(test) => updateTest(test.id, { published: !test.published })} onDelete={removeTest} /></section>}
           {section === "Question bank" && loaded && <section className="admin-panel question-manager">
             <div className="question-manager-head">
               <div><h2>Questions in mock tests</h2><p>Add, edit, or remove questions and their answer choices.</p></div>
@@ -256,9 +264,9 @@ export default function AdminPage() {
   </AdminGate>;
 }
 
-function TestTable({ tests, questionCounts, onToggle, onDelete }: { tests: MockTest[]; questionCounts: Record<string, number>; onToggle: (test: MockTest) => void; onDelete: (test: MockTest) => void }) {
+function TestTable({ tests, questionCounts, attemptCounts, onToggle, onDelete }: { tests: MockTest[]; questionCounts: Record<string, number>; attemptCounts: Record<string, number>; onToggle: (test: MockTest) => void; onDelete: (test: MockTest) => void }) {
   if (tests.length === 0) return <div className="table-empty"><span>▤</span><strong>No practice tests yet</strong><p>Create your first mock test to start building the library.</p></div>;
   return <div className="table-scroll"><table className="tests-table"><thead><tr><th>MOCK TEST</th><th>MODULE</th><th>QUESTIONS</th><th>ATTEMPTS</th><th>STATUS</th><th aria-label="Actions" /></tr></thead><tbody>
-    {tests.map((test) => <tr key={test.id}><td><div className="table-title"><span className="table-file-icon">▤</span><span><strong>{test.title}</strong><small>{test.minutes} min · Practice test</small></span></div></td><td><span className="table-module">{test.module.replace(" & Network Basics", "").replace(" & Publishing", "")}</span></td><td>{questionCounts[test.id] ?? 0}</td><td>{test.attempts.toLocaleString()}</td><td><span className={`status-pill ${test.published ? "published" : "draft"}`}><i />{test.published ? "Published" : "Draft"}</span></td><td><div className="row-actions"><button onClick={() => onToggle(test)} aria-label={test.published ? "Unpublish test" : "Publish test"} title={test.published ? "Move to draft" : "Publish test"}>{test.published ? "↘" : "↗"}</button><button onClick={() => onDelete(test)} aria-label="Delete test" title="Delete test">×</button></div></td></tr>)}
+    {tests.map((test) => <tr key={test.id}><td><div className="table-title"><span className="table-file-icon">▤</span><span><strong>{test.title}</strong><small>{test.minutes} min · Practice test</small></span></div></td><td><span className="table-module">{test.module.replace(" & Network Basics", "").replace(" & Publishing", "")}</span></td><td>{questionCounts[test.id] ?? 0}</td><td>{(attemptCounts[test.id] ?? 0).toLocaleString()}</td><td><span className={`status-pill ${test.published ? "published" : "draft"}`}><i />{test.published ? "Published" : "Draft"}</span></td><td><div className="row-actions"><button onClick={() => onToggle(test)} aria-label={test.published ? "Unpublish test" : "Publish test"} title={test.published ? "Move to draft" : "Publish test"}>{test.published ? "↘" : "↗"}</button><button onClick={() => onDelete(test)} aria-label="Delete test" title="Delete test">×</button></div></td></tr>)}
   </tbody></table></div>;
 }

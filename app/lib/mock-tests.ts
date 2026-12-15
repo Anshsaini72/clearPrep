@@ -22,10 +22,10 @@ export const moduleOptions = ["IT Tools & Network Basics", "Web Designing & Publ
 export const dppSubjectOptions = ["General", "HTML", "CSS", "JavaScript"];
 
 export const initialTests: MockTest[] = [
-  { id: "it-tools-01", title: "IT Tools · Full Mock Test 01", module: "IT Tools & Network Basics", minutes: 90, attempts: 2840, published: true },
-  { id: "web-01", title: "Web Design · Practice Set 01", module: "Web Designing & Publishing", minutes: 45, attempts: 1624, published: true },
-  { id: "python-01", title: "Python · Chapter-wise Test 01", module: "Programming & Problem Solving", minutes: 35, attempts: 931, published: true },
-  { id: "it-tools-02", title: "IT Tools · Quick Revision", module: "IT Tools & Network Basics", minutes: 25, attempts: 710, published: true },
+  { id: "it-tools-01", title: "IT Tools · Full Mock Test 01", module: "IT Tools & Network Basics", minutes: 90, attempts: 0, published: true },
+  { id: "web-01", title: "Web Design · Practice Set 01", module: "Web Designing & Publishing", minutes: 45, attempts: 0, published: true },
+  { id: "python-01", title: "Python · Chapter-wise Test 01", module: "Programming & Problem Solving", minutes: 35, attempts: 0, published: true },
+  { id: "it-tools-02", title: "IT Tools · Quick Revision", module: "IT Tools & Network Basics", minutes: 25, attempts: 0, published: true },
   { id: "web-02", title: "Web Design · Full Mock Test", module: "Web Designing & Publishing", minutes: 90, attempts: 0, published: false },
 ];
 

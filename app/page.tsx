@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import DppLibrary from "./components/dpp-library";
 import { readApiResponse } from "./lib/api-response";
 import { normalizeResourceTitle, type LibraryDocument } from "./lib/library-resources";
@@ -17,7 +17,7 @@ function Logo() {
   return <Link href="/" className="brand" aria-label="ClearPrep home"><span className="brand-mark">c</span><span>clearprep<span className="brand-dot">.</span></span></Link>;
 }
 
-function TestCard({ test, questionCount, pdf, onStart }: { test: MockTest; questionCount: number; pdf?: LibraryDocument; onStart: (test: MockTest) => void }) {
+function TestCard({ test, questionCount, attemptCount, pdf, onStart }: { test: MockTest; questionCount: number; attemptCount: number; pdf?: LibraryDocument; onStart: (test: MockTest) => void }) {
   const courseModule = modules.find((item) => item.name === test.module) ?? modules[0];
   return (
     <article className="test-card">
@@ -29,7 +29,7 @@ function TestCard({ test, questionCount, pdf, onStart }: { test: MockTest; quest
       <p className="test-module">{test.module}</p>
       <div className="test-meta"><span>◷ &nbsp;{test.minutes} min</span><span>▤ &nbsp;{questionCount} questions</span></div>
       <div className="test-card-bottom">
-        <span className="attempt-count">{test.attempts.toLocaleString()} attempts</span>
+        <span className="attempt-count">{attemptCount.toLocaleString()} attempts</span>
         <div className="test-card-actions">
           <button className="text-button" disabled={questionCount === 0} onClick={() => onStart(test)}>{questionCount === 0 ? "Questions coming soon" : "Start test"} <span aria-hidden="true">→</span></button>
           {pdf && <a className="text-button" href={pdf.url} target="_blank" rel="noreferrer">Open PDF <span aria-hidden="true">↗</span></a>}
@@ -39,13 +39,55 @@ function TestCard({ test, questionCount, pdf, onStart }: { test: MockTest; quest
   );
 }
 
-function QuizModal({ test, questions, onClose }: { test: MockTest; questions: MockQuestion[]; onClose: () => void }) {
+function QuizModal({ test, questions, onClose, onAttemptRecorded }: { test: MockTest; questions: MockQuestion[]; onClose: () => void; onAttemptRecorded: (testId: string, count: number) => void }) {
   const [step, setStep] = useState(0);
   const [selected, setSelected] = useState<number | null>(null);
   const [answered, setAnswered] = useState(false);
   const [score, setScore] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [remainingSeconds, setRemainingSeconds] = useState(test.minutes * 60);
+  const recordedAttempt = useRef(false);
   const question = questions[step];
+
+  useEffect(() => {
+    setRemainingSeconds(test.minutes * 60);
+  }, [test.id, test.minutes]);
+
+  useEffect(() => {
+    if (finished || remainingSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setRemainingSeconds((current) => Math.max(0, current - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [finished, remainingSeconds]);
+
+  useEffect(() => {
+    if (finished || remainingSeconds !== 0) return;
+    setScore((current) => current + (answered && selected === question?.correctIndex ? 1 : 0));
+    setFinished(true);
+  }, [answered, finished, question?.correctIndex, remainingSeconds, selected]);
+
+  function formatRemaining(seconds: number) {
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${minutes.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  }
+
+  useEffect(() => {
+    if (!finished || recordedAttempt.current) return;
+    recordedAttempt.current = true;
+
+    fetch("/api/mock-test-attempts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ testId: test.id, score, total: questions.length }),
+    })
+      .then((response) => readApiResponse<{ testId: string; count: number }>(response))
+      .then((data) => onAttemptRecorded(data.testId, data.count))
+      .catch((error: unknown) => {
+        console.error("Could not record mock test attempt.", error);
+      });
+  }, [finished, onAttemptRecorded, questions.length, score, test.id]);
 
   function continueQuiz() {
     if (!answered) {
@@ -72,7 +114,7 @@ function QuizModal({ test, questions, onClose }: { test: MockTest; questions: Mo
       <section className="quiz-modal" role="dialog" aria-modal="true" aria-labelledby="quiz-title">
         <div className="quiz-modal-head"><span className="eyebrow">PRACTICE MODE</span><button className="icon-button" onClick={onClose} aria-label="Close test">×</button></div>
         {!finished ? <>
-          <div className="quiz-progress-copy"><span>Question {step + 1} of {questions.length}</span><span>{test.minutes} min test</span></div>
+          <div className="quiz-progress-copy"><span>Question {step + 1} of {questions.length}</span><span className="quiz-running-time" role="timer" aria-live="off">{formatRemaining(remainingSeconds)} remaining</span></div>
           <div className="progress-track"><span style={{ width: `${((step + 1) / questions.length) * 100}%` }} /></div>
           <h2 id="quiz-title">{question.prompt}</h2>
           <div className="answer-list">{question.options.map((option, index) => <button key={`${question.id}-${index}`} disabled={answered} className={`answer-option ${selected === index ? "selected" : ""} ${answered && index === question.correctIndex ? "correct" : ""} ${answered && selected === index && index !== question.correctIndex ? "incorrect" : ""}`} onClick={() => setSelected(index)}><span className="answer-letter">{String.fromCharCode(65 + index)}</span>{option}</button>)}</div>
@@ -91,6 +133,7 @@ export default function Home() {
   const [activeTest, setActiveTest] = useState<MockTest | null>(null);
   const [questions, setQuestions] = useState(initialQuestions);
   const [mockTestDocuments, setMockTestDocuments] = useState<LibraryDocument[]>([]);
+  const [attemptCounts, setAttemptCounts] = useState<Record<string, number>>({});
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
@@ -114,6 +157,19 @@ export default function Home() {
         console.error("Could not load mock test PDFs.", error);
       });
   }, []);
+
+  useEffect(() => {
+    fetch("/api/mock-test-attempts")
+      .then((response) => readApiResponse<{ counts: Record<string, number> }>(response))
+      .then((data) => setAttemptCounts(data.counts))
+      .catch((error: unknown) => {
+        console.error("Could not load mock test attempt counts.", error);
+      });
+  }, []);
+
+  function recordAttempt(testId: string, count: number) {
+    setAttemptCounts((current) => ({ ...current, [testId]: count }));
+  }
 
   const filteredTests = useMemo(() => tests.filter((test) => {
     const matchesFilter = activeFilter === "All tests" || test.module === activeFilter;
@@ -175,7 +231,7 @@ export default function Home() {
           <div className="section-heading practice-heading"><div><span className="eyebrow">PRACTICE THAT COUNTS</span><h2>Ready when you are.</h2><p>Get a feel for the exam, one question at a time.</p></div><div className="practice-stats"><strong>{tests.length.toString().padStart(2, "0")}</strong><span>practice sets<br />to explore</span></div></div>
           <div className="filter-toolbar"><div className="filter-tabs" role="group" aria-label="Filter practice tests">{["All tests", ...modules.map((module) => module.name)].map((filter) => <button key={filter} className={activeFilter === filter ? "active" : ""} onClick={() => { setActiveFilter(filter); setShowAllTests(false); }}>{filter === "All tests" ? filter : modules.find((module) => module.name === filter)?.short}</button>)}</div><label className="search-field"><span aria-hidden="true">⌕</span><input value={query} onChange={(event) => { setQuery(event.target.value); setShowAllTests(false); }} placeholder="Find a practice test..." aria-label="Search practice tests" /><kbd>⌘ K</kbd></label></div>
           {loadError && <p className="inline-error" role="alert">{loadError}</p>}
-          {filteredTests.length > 0 ? <div className="test-grid">{(showAllTests ? filteredTests : filteredTests.slice(0, 4)).map((test) => <TestCard key={test.id} test={test} pdf={testDocuments[tests.indexOf(test)]} questionCount={questions.filter((question) => question.testId === test.id).length} onStart={setActiveTest} />)}</div> : <div className="empty-state"><span>⌕</span><h3>No tests found</h3><p>Try a different search or module.</p><button className="text-button" onClick={() => { setQuery(""); setActiveFilter("All tests"); setShowAllTests(false); }}>Clear filters</button></div>}
+          {filteredTests.length > 0 ? <div className="test-grid">{(showAllTests ? filteredTests : filteredTests.slice(0, 4)).map((test) => <TestCard key={test.id} test={test} pdf={testDocuments[tests.indexOf(test)]} attemptCount={attemptCounts[test.id] ?? 0} questionCount={questions.filter((question) => question.testId === test.id).length} onStart={setActiveTest} />)}</div> : <div className="empty-state"><span>⌕</span><h3>No tests found</h3><p>Try a different search or module.</p><button className="text-button" onClick={() => { setQuery(""); setActiveFilter("All tests"); setShowAllTests(false); }}>Clear filters</button></div>}
           {filteredTests.length > 4 && !showAllTests && <div className="center-link"><button className="button button-outline" onClick={() => { setActiveFilter("All tests"); setQuery(""); setShowAllTests(true); }}>See all practice tests <span>→</span></button></div>}
           <p className="ad-free-note"><span>✦</span> A distraction-free space to focus on what matters.</p>
         </div>
@@ -189,7 +245,7 @@ export default function Home() {
       <section className="closing-cta mx-auto flex max-w-[1126px] items-center justify-between rounded-xl bg-[#eaf1e9]"><div><span className="eyebrow">YOUR NEXT STEP IS A SMALL ONE</span><h2>Ready to give it a go?</h2><p>Your next study session is right here.</p></div><a href="#practice" className="button button-dark">Find a practice test <span>→</span></a><span className="cta-spark">✳</span></section>
 
       <footer className="site-footer mx-auto w-full max-w-[1126px]"><div className="footer-top flex items-center"><Logo /><p>A calmer way to prepare for your O Level exam.</p><div className="footer-links ml-auto flex"><a href="#modules">Modules</a><a href="#practice">Practice tests</a><Link href="/admin">Admin panel ↗</Link></div></div><div className="footer-bottom flex items-center justify-between"><span>© 2026 ClearPrep. Learn at your own pace.</span><span>Thoughtful practice. No distractions.</span></div></footer>
-      {activeTest && <QuizModal test={activeTest} questions={activeQuestions} onClose={() => setActiveTest(null)} />}
+      {activeTest && <QuizModal test={activeTest} questions={activeQuestions} onClose={() => setActiveTest(null)} onAttemptRecorded={recordAttempt} />}
     </main>
   );
 }

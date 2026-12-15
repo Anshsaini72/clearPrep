@@ -52,3 +52,13 @@ model LibraryDocument {
 
   @@index([type, createdAt])
 }
+
+model MockTestAttempt {
+  id        String   @id @default(cuid())
+  testId    String
+  score     Int
+  total     Int
+  createdAt DateTime @default(now())
+
+  @@index([testId, createdAt])
+}
