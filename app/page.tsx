@@ -244,7 +244,7 @@ export default function Home() {
 
       <section className="closing-cta mx-auto flex max-w-[1126px] items-center justify-between rounded-xl bg-[#eaf1e9]"><div><span className="eyebrow">YOUR NEXT STEP IS A SMALL ONE</span><h2>Ready to give it a go?</h2><p>Your next study session is right here.</p></div><a href="#practice" className="button button-dark">Find a practice test <span>→</span></a><span className="cta-spark">✳</span></section>
 
-      <footer className="site-footer mx-auto w-full max-w-[1126px]"><div className="footer-top flex items-center"><Logo /><p>A calmer way to prepare for your O Level exam.</p><div className="footer-links ml-auto flex"><a href="#modules">Modules</a><a href="#practice">Practice tests</a><Link href="/admin">Admin panel ↗</Link></div></div><div className="footer-bottom flex items-center justify-between"><span>© 2026 ClearPrep. Learn at your own pace.</span><span>Thoughtful practice. No distractions.</span></div></footer>
+      <footer className="site-footer mx-auto w-full max-w-[1126px]"><div className="footer-top flex items-center"><Logo /><p>A calmer way to prepare for your O Level exam.</p><div className="footer-links ml-auto flex"><a href="#modules">Modules</a><a href="#practice">Practice tests</a><Link href="/admin">Admin panel ↗</Link></div></div><div className="footer-bottom flex items-center justify-between"><span>© 2026 ClearPrep. Learn at your own pace.</span><span>Thoughtful practice. No distractions. made by ansh saini</span></div></footer>
       {activeTest && <QuizModal test={activeTest} questions={activeQuestions} onClose={() => setActiveTest(null)} onAttemptRecorded={recordAttempt} />}
     </main>
   );
